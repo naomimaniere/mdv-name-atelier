@@ -1,41 +1,22 @@
-# MDV — Name Atelier
+# MDV Name Atelier
 
-A self-contained product-name generator for the Manière de Voir range. Anyone in the
-business can open it, pick a category (WMN / MAN / UNX / ACC), ask for a quantity
-(e.g. 100), and get names that are unique, easy to spell and French-leaning — checked
-so none is 70%+ similar to a name already in the range.
+Product name generator for the team: https://mdv-name-atelier.vercel.app
 
-It's **one file** (`index.html`) with all the data baked in. No build step, no server,
-no API key, nothing to install.
+## Files
+- `index.html` - the page
+- `api/names.js` - reads names live from Airtable and saves reservations
 
-## How the names are chosen
-1. **Curated first** — real, easy-to-spell French names are used until they run out for the batch.
-2. **Invented backup** — once curated names are exhausted, the tool builds new French-style names.
-3. **Filter** — any name 70%+ similar to an existing range name (or to another name in the same batch) is rejected. Accents are ignored when comparing, so *Léa* and *Lea* count as the same.
+Both hold the same saved list of used names (Airtable and Shopify UK, 30 Dec 2026) and the same similarity rules, so always replace them together.
 
-Each result is tagged **curated** or **invented** so you can see at a glance which is which.
-Click the names you're taking to tick them, then **Copy for CP** to put your selection on the
-clipboard one per line — paste straight down a name column in the Critical Path. Tick nothing
-and it copies the whole batch. **CSV** downloads the same selection as `Name, Category, Source`.
+## Setup
+One Vercel environment variable, `AIRTABLE_TOKEN`: an Airtable personal access token with
 
-## Categories
-| Button | SKU | Name style |
-|---|---|---|
-| Womens | WMN | female |
-| Mens | MAN | male |
-| Unisex | UNX | gender-neutral |
-| Accessories | ACC | gender-neutral |
+- scopes `data.records:read` and `data.records:write`
+- access to one base only: MDV - Production & Delivery
 
-## Deploy it (drag-and-drop)
-1. Create a new GitHub repo (e.g. `mdv-name-atelier`).
-2. Click **Add file → Upload files**, drag in `index.html`, commit.
-3. Either:
-   - **GitHub Pages**: Settings → Pages → deploy from `main` / root. Done.
-   - **Vercel**: New Project → import the repo → Deploy. No settings needed.
-4. Share the URL with the team.
+Never put the token in this repo. After changing it in Vercel, redeploy.
 
-## Updating the existing-names list later
-The list the tool avoids is the `EXISTING` array near the top of the `<script>` in
-`index.html` (lowercased, accent-free). To refresh it from a new Shopify export, send the
-export to Claude and ask for a regenerated `index.html` — the cleaning + folding is done
-automatically.
+Reservations are saved in the **Reserved Names** table. Delete a row there to release a name. Don't rename the table or its columns.
+
+## Keeping it up to date
+Names added or changed in Airtable show up by themselves. Names that exist only in Shopify need the saved list refreshing from time to time.
