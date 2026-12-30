@@ -70,7 +70,8 @@ async function readAll(table,params){
 }
 async function changedTitles(table,fields,names){
   const base=fields.map(f=>["fields[]",f]);
-  const formula="IS_AFTER(LAST_MODIFIED_TIME("+names.map(n=>"{"+n+"}").join(",")+"),'"+SNAPSHOT+"')";
+  const after="'"+SNAPSHOT+"'";
+  const formula="OR(IS_AFTER(CREATED_TIME(),"+after+"),IS_AFTER(LAST_MODIFIED_TIME("+names.map(n=>"{"+n+"}").join(",")+"),"+after+"))"; // new records and renamed ones
   let recs;
   try{recs=await readAll(table,[...base,["filterByFormula",formula]]);}
   catch(e){if(e.status!==422)throw e;recs=await readAll(table,base);} // a column was renamed: read everything instead
@@ -80,7 +81,7 @@ async function liveNames(){
   const a=await changedTitles(T_STYLE,[F_STYLE_NAME],["Product Name"]);
   const b=await changedTitles(T_COLOURWAY,[F_UK_NAME,F_US_NAME],["UK Revised Product Name","US/CA Revised Product Name"]);
   const have=new Set(EXISTING);
-  return [...new Set([...a,...b].map(nameFrom))].filter(n=>n&&!have.has(n)).sort();
+  return {read:a.length+b.length,names:[...new Set([...a,...b].map(nameFrom))].filter(n=>n&&!have.has(n)).sort()};
 }
 async function reservations(){
   const out=[];let offset;
@@ -97,11 +98,11 @@ module.exports=async(req,res)=>{
   if(!process.env.AIRTABLE_TOKEN)return res.status(503).json({error:"AIRTABLE_TOKEN is not set in Vercel"});
   try{
     if(req.method==="GET"){
-      const names=await liveNames();
+      const {names,read}=await liveNames();
       let reserved=[],canReserve=true,why="";
       try{reserved=await reservations();}
       catch(e){if(e.status!==403&&e.status!==404)throw e;canReserve=false;why="the Reserved Names table is missing in Airtable, or the token can't see it";}
-      return res.status(200).json({names,reserved:reserved.map(({name,category,status})=>({name,category,status})),canReserve,why});
+      return res.status(200).json({names,recentTitlesRead:read,reserved:reserved.map(({name,category,status})=>({name,category,status})),canReserve,why});
     }
     if(req.method==="POST"){
       // Only the app's own page may save, not other websites.
@@ -110,7 +111,7 @@ module.exports=async(req,res)=>{
       const b=req.body||{};
       const names=[...new Set((Array.isArray(b.names)?b.names:[]).map(n=>String(n).trim()).filter(n=>fold(n).length>1&&n.length<=30))].slice(0,100);
       if(!names.length||!STATUSES.includes(b.status)||(b.category&&!CATS.includes(b.category)))return res.status(400).json({error:"Nothing to save"});
-      const [live,held]=[await liveNames(),await reservations()];
+      const [live,held]=[(await liveNames()).names,await reservations()];
       const heldBlock=held.filter(blocks).map(r=>fold(r.name)), taken=[...EXISTING,...live,...heldBlock], ok=[],refused=[];
       for(const n of names){
         const f=fold(n);
